@@ -12,6 +12,8 @@ const VOICE_FETCH_TIMEOUT_MS = 10000;
 
 let fetchController = null;
 let fetchGeneration = 0;
+let voiceTestController = null;
+let voiceTestUrl = "";
 
 // -- status helpers ---------------------------------------------------------- //
 function setStatus(el, text, kind = "") {
@@ -373,6 +375,124 @@ function onReloadClicked() {
   accessRequest.then(fetchVoices);
 }
 
+function pcmToWav(chunks) {
+  const dataLength = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+  const buffer = new ArrayBuffer(44 + dataLength);
+  const view = new DataView(buffer);
+  const write = (offset, text) => {
+    for (let index = 0; index < text.length; index++) {
+      view.setUint8(offset + index, text.charCodeAt(index));
+    }
+  };
+  write(0, "RIFF");
+  view.setUint32(4, 36 + dataLength, true);
+  write(8, "WAVE");
+  write(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24000, true);
+  view.setUint32(28, 48000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, "data");
+  view.setUint32(40, dataLength, true);
+  const bytes = new Uint8Array(buffer, 44);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(new Uint8Array(chunk), offset);
+    offset += chunk.byteLength;
+  }
+  return buffer;
+}
+
+async function onTestVoice() {
+  const button = $("testVoice");
+  const status = $("voiceTestStatus");
+  const audio = $("voiceTestAudio");
+  if (voiceTestController) {
+    voiceTestController.abort();
+    voiceTestController = null;
+    button.textContent = "Test voice mix";
+    setStatus(status, "Test cancelled.");
+    return;
+  }
+
+  const sample = $("voiceTestSample").value.trim();
+  const baseUrl = $("baseUrl").value.trim();
+  if (!sample) {
+    setStatus(status, "Enter a test sample.", "error");
+    return;
+  }
+  if (!baseUrl || !$("voice1").value) {
+    setStatus(status, "Choose a server and Voice 1 first.", "error");
+    return;
+  }
+
+  const accessRequest = requestServerAccess(baseUrl);
+  const settings = readForm();
+  const controller = new AbortController();
+  voiceTestController = controller;
+  button.textContent = "Cancel test";
+  audio.pause();
+  audio.hidden = true;
+  setStatus(status, "Generating sample…");
+
+  try {
+    const granted = (await accessRequest) || (await hasServerAccess(baseUrl));
+    if (!granted) {
+      setStatus(status, "Allow access to the server to test this voice.", "error");
+      return;
+    }
+    const response = await fetch(apiUrl(baseUrl, "/v1/audio/speech"), {
+      method: "POST",
+      headers: apiHeaders(settings, { "Content-Type": "application/json" }),
+      body: JSON.stringify(buildSpeechPayload(settings, sample)),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      setStatus(
+        status,
+        describeHttpError(response.status, await response.text()),
+        "error",
+      );
+      return;
+    }
+    if (!response.body) throw new Error("The server response has no body.");
+
+    const chunks = [];
+    const reader = response.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength) chunks.push(value.slice().buffer);
+    }
+    if (controller.signal.aborted || !chunks.length) return;
+
+    if (voiceTestUrl) URL.revokeObjectURL(voiceTestUrl);
+    voiceTestUrl = URL.createObjectURL(
+      new Blob([pcmToWav(chunks)], { type: "audio/wav" }),
+    );
+    audio.src = voiceTestUrl;
+    audio.hidden = false;
+    try {
+      await audio.play();
+      setStatus(status, "Sample ready and playing.", "ok");
+    } catch (_) {
+      setStatus(status, "Sample ready. Press Play to listen.", "ok");
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      setStatus(status, "Voice test failed: " + error.message, "error");
+    }
+  } finally {
+    if (voiceTestController === controller) {
+      voiceTestController = null;
+      button.textContent = "Test voice mix";
+    }
+  }
+}
+
 async function init() {
   fillForm(await loadSettings());
   voiceBoxes.forEach((box) => box.addEventListener("change", updateVoiceString));
@@ -386,6 +506,7 @@ async function init() {
     $("apiKeyToggle").textContent = show ? "Hide" : "Show";
   });
   $("reloadVoices").addEventListener("click", onReloadClicked);
+  $("testVoice").addEventListener("click", onTestVoice);
   $("form").addEventListener("submit", onSubmit);
   $("baseUrl").addEventListener("input", () => {
     setStatus($("saveStatus"), "");

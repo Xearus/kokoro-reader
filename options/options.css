@@ -59,7 +59,7 @@ summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 .row[hidden] { display: none; }
 .inline { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-input[type="text"], input[type="number"], select {
+input[type="text"], input[type="number"], select, textarea {
   width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--border);
@@ -68,6 +68,8 @@ input[type="text"], input[type="number"], select {
   color: var(--fg);
   font: inherit;
 }
+.voice-sample-row { align-items: start; }
+textarea { resize: vertical; min-height: 72px; font-family: inherit; }
 select.weight { width: auto; flex: none; }
 input[readonly] { color: var(--muted); }
 input.invalid, select.invalid { border-color: var(--error); }
@@ -141,6 +143,13 @@ p.small { margin: 6px 0 0; font-size: 12.5px; }
   background: var(--panel);
 }
 .notice[hidden] { display: none; }
+.voice-test {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.voice-test audio { width: 100%; max-width: 420px; }
 
 .footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .hint.error { color: var(--error); }

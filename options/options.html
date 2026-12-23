@@ -72,6 +72,20 @@
           <span>Resulting voice</span>
           <input id="voiceString" type="text" readonly tabindex="-1">
         </label>
+        <label class="row voice-sample-row">
+          <span>Test sample</span>
+          <textarea id="voiceTestSample" rows="3">The morning train arrived just as the rain began to clear. Please choose the clearest voice for reading this short sentence aloud.</textarea>
+        </label>
+        <div class="row actions">
+          <span></span>
+          <div class="voice-test">
+            <div class="inline">
+              <button id="testVoice" type="button">Test voice mix</button>
+              <span id="voiceTestStatus" class="hint" role="status"></span>
+            </div>
+            <audio id="voiceTestAudio" controls hidden></audio>
+          </div>
+        </div>
         <div class="row actions">
           <span></span>
           <div class="inline">

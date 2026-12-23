@@ -53,6 +53,14 @@ or requests will fail.
 Settings are kept for as long as the extension stays installed under the same ID
 (`kokoro-reader@jcallicoat` in Firefox; the store-assigned ID in Chrome).
 
+### Test a voice mix
+
+The **Voice mix** section includes an editable test sample. Click **Test voice
+mix** to synthesize that sample with the current voices, weights, speed and
+volume settings. The resulting WAV plays inline without saving a file, so you
+can switch voices and compare them quickly. Tests use the form values
+immediately; Save is not required first.
+
 ## Servers, models and API key
 
 The extension talks to any server with the OpenAI text-to-speech API
